@@ -4,6 +4,7 @@
  */
 
 export interface AppConfig {
+  serviceRole: 'api' | 'indexer' | 'worker';
   rpcUrl: string;
   contractId: string;
   networkPassphrase: string;
@@ -29,6 +30,10 @@ export class ConfigValidationError extends Error {
 
 export function validateConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const errors: string[] = [];
+  const serviceRole = env.SERVICE_ROLE ?? 'api';
+  if (!['api', 'indexer', 'worker'].includes(serviceRole)) {
+    errors.push('SERVICE_ROLE must be one of: api, indexer, worker');
+  }
 
   const rpcUrl = env.RPC_URL ?? '';
   if (!rpcUrl) {
@@ -84,5 +89,5 @@ export function validateConfig(env: NodeJS.ProcessEnv = process.env): AppConfig 
     throw new ConfigValidationError(errors);
   }
 
-  return { rpcUrl, contractId, networkPassphrase, databaseUrl, port, redisUrl };
+  return { serviceRole: serviceRole as AppConfig['serviceRole'], rpcUrl, contractId, networkPassphrase, databaseUrl, port, redisUrl };
 }

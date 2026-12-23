@@ -58,6 +58,8 @@ export interface WebhookJob {
   payload: Record<string, unknown>;
   /** HMAC secret used to sign the delivery (set in delivery, not stored in plain). */
   signingSecretRef?: string;
+  /** W3C traceparent only; credentials and request headers are never copied to jobs. */
+  traceparent?: string;
   /** Number of delivery attempts made so far. */
   attempts: number;
   /** Timestamp of the most recent attempt (ms since epoch). */
@@ -219,6 +221,7 @@ export class WebhookQueue {
     merchantAddress: string;
     url: string;
     payload: Record<string, unknown>;
+    traceparent?: string;
   }): boolean {
     if (this.store.get(params.id)) {
       log.info('enqueue skipped — job already exists', {
@@ -233,6 +236,8 @@ export class WebhookQueue {
       merchantAddress: params.merchantAddress,
       url: params.url,
       payload: params.payload,
+      ...(params.traceparent && /^00-[a-f\d]{32}-[a-f\d]{16}-[a-f\d]{2}$/i.test(params.traceparent)
+        ? { traceparent: params.traceparent } : {}),
       attempts: 0,
       status: 'pending',
       createdAt: new Date().toISOString(),
@@ -292,6 +297,7 @@ export class WebhookQueue {
       'X-SorobanPay-Attempt': String(updatedJob.attempts),
       'X-SorobanPay-Job-Id': id,
     };
+    if (job.traceparent) headers.traceparent = job.traceparent;
 
     let result: DeliveryResult;
     try {

@@ -91,6 +91,16 @@ describe('computeBackoff()', () => {
 // ─── Enqueue ──────────────────────────────────────────────────────────────────
 
 describe('WebhookQueue.enqueue()', () => {
+  test('propagates only a valid traceparent, not arbitrary request credentials', async () => {
+    const deliverer = makeSuccessDeliverer();
+    const { queue } = makeQueue(deliverer);
+    queue.enqueue({ ...baseJob(), traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' });
+    await queue.deliver('job-1');
+    const headers = deliverer.mock.calls[0][2];
+    expect(headers.traceparent).toBe('00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01');
+    expect(headers.authorization).toBeUndefined();
+  });
+
   test('returns true for a new job', () => {
     const { queue } = makeQueue(makeSuccessDeliverer());
     expect(queue.enqueue(baseJob())).toBe(true);
